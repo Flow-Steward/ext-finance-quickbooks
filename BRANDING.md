@@ -22,3 +22,6 @@ service only. See https://www.intuit.com/legal/trademark/.
 
 The release owner approved the Flow Steward icon for version 1.0.5 as a
 release-specific exception to the provider artwork requirement.
+
+The release owner approved reusing the same unchanged Flow Steward icon for
+version 1.0.6 on 2026-12-15 as a release-specific exception.
