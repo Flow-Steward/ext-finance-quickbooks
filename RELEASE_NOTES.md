@@ -1,3 +1,7 @@
+# QuickBooks Online 1.0.6
+
+- Update development PyYAML to 6.0.5.
+
 # QuickBooks Online 1.0.5
 
 - Update development PyYAML to 6.0.4.

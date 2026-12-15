@@ -156,14 +156,14 @@ the verified Flow Steward extension SDK wheel before the development requirement
 After the release changes are merged, create a new tag matching `extension.yaml`:
 
 ```sh
-git tag v1.0.5
-git push origin v1.0.5
+git tag v1.0.6
+git push origin v1.0.6
 ```
 
 To run the same release pipeline manually for that immutable tag:
 
 ```sh
-gh workflow run release.yml --ref main -f tag=v1.0.4
+gh workflow run release.yml --ref main -f tag=v1.0.6
 ```
 
 The release caller builds, tests and packages the tagged source through the shared
