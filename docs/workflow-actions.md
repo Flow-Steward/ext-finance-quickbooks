@@ -6,9 +6,9 @@ remain compatible with saved workflows; the builder titles describe the result.
 ## Connect the intended company
 
 Register an Intuit Accounting app, configure its matching client ID/secret and
-exact Flow Steward callback URL, then create a project company connection. Enter
-the realm ID and choose sandbox or production before authorization. Authorize that
-same company and verify the connection. Create, update and delete permissions can
+exact OAuth Redirect URI on the **Setup** page. Press **Connect** on the
+**Connection** page and approve the company in Intuit, then save that company's ID
+(realm ID) and its sandbox or production environment on the **Company** page. Create, update and delete permissions can
 be disabled separately in the connection; Intuit plan, region and user permissions
 also determine which records and reports are available.
 

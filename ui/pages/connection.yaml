@@ -1,0 +1,32 @@
+{
+  "page_id": "connection",
+  "title": "Connection",
+  "description": "Connect a QuickBooks Online company. Flow Steward keeps the authorization, renews it and never shows it again.",
+  "project_scoped": true,
+  "components": [
+    {
+      "component_id": "quickbooks_company_connections",
+      "type": "connection_form",
+      "title": "QuickBooks Online company",
+      "description": "Create one connection per company. Choose that company on Intuit's page.",
+      "data": {
+        "oauth_provider_id": "intuit_oauth",
+        "connection_type": "quickbooks_company",
+        "oauth_intent": "company_connect",
+        "test_action": "verify_company"
+      }
+    },
+    {
+      "component_id": "quickbooks_connection_next",
+      "type": "markdown",
+      "title": "After you connect",
+      "body": "Open **Company** and save the Company ID of the company you approved. Until then the connection cannot read or change any records, and **Test** reports that the company is missing."
+    },
+    {
+      "component_id": "quickbooks_connection_help",
+      "type": "markdown",
+      "title": "If it fails",
+      "body": "- **redirect_uri** error on Intuit's page: add the OAuth Redirect URI shown on the **Setup** page to your Intuit app, exactly as shown.\n- **invalid_client**: the Client ID or Client Secret on the **Setup** page is wrong, or belongs to the other environment; copy both again from developer.intuit.com.\n- Authorization withdrawn or expired: press **Reconnect** and approve the same company."
+    }
+  ]
+}
