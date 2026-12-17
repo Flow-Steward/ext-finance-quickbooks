@@ -8,6 +8,14 @@ from typing import Any
 root = pathlib.Path(__file__).resolve().parents[1]
 catalog = json.loads((root / "contracts/catalog.yaml").read_text())
 ops = catalog["operations"]
+VERSION = "1.0.7"
+# Flow Steward extension host contract both the manifest and the descriptor declare.
+HOST_CONTRACT_VERSION = "extension_host_v2"
+PROVIDER_ID = "intuit_oauth"
+CONNECTION_TYPE = "quickbooks_company"
+CONNECT_INTENT = "company_connect"
+SELECT_COMPANY = "select_company"
+CONFIG_MUTATION = "project_connection_config_compare_and_set"
 
 
 def dump(path: str, obj: Any) -> None:
@@ -310,7 +318,26 @@ for name, o in sorted(ops.items()):
                 "test_mode_behavior": "suppress",
             }
         )
-# Hidden post-connect verifier accepts only the scoped access token and connection config.
+# Page actions, not workflow operations. Neither can be the provider's post-connect action:
+# the host runs that one before any company can be saved on the new connection.
+actions.append(
+    {
+        "action_id": SELECT_COMPANY,
+        "title": "Save company",
+        "workflow_visible": False,
+        "required_scopes": ["extension:invoke"],
+        "handler": {"mode": "extension", "config": {"host_mutations": [CONFIG_MUTATION]}},
+        "command_type": "invoke_extension_action",
+        "parameters": [
+            {"name": "connection_ref", "type": "connection_ref", "required": True},
+            {"name": "realm_id", "type": "string", "required": True},
+            {"name": "environment", "type": "string", "required": True},
+        ],
+        "result_fields": ["result.company_name", "result.realm_id", "result.environment"],
+        "error_codes": errors,
+        "mutates_platform": True,
+    }
+)
 actions.append(
     {
         "action_id": "verify_company",
@@ -352,7 +379,7 @@ dump(
             {
                 "connection_type_id": "quickbooks_company",
                 "display_name": "QuickBooks Online company",
-                "description": "One explicitly selected company. Enter its Company ID (realm ID) before connecting.",
+                "description": "One explicitly selected company. Connect it, then save its Company ID (realm ID) on the Company page.",
                 "auth": {
                     "type": "oauth2",
                     "provider_id": "intuit_oauth",
@@ -370,7 +397,7 @@ dump(
     },
 )
 provider = {
-    "provider_id": "intuit_oauth",
+    "provider_id": PROVIDER_ID,
     "description": "Authorize one QuickBooks Online company using project-owned Intuit application credentials.",
     "display_name": "Intuit QuickBooks Online",
     "setup_page_id": "setup-guide",
@@ -405,8 +432,7 @@ provider = {
     },
     "revocation_endpoint": {"url": "https://developer.api.intuit.com/v2/oauth2/tokens/revoke"},
     "callback_id": "oauth_authorization",
-    "authorization_intents": [{"intent_id": "company_connect", "static_parameters": {}}],
-    "post_connect_action_id": "verify_company",
+    "authorization_intents": [{"intent_id": CONNECT_INTENT, "static_parameters": {}}],
 }
 v2 = {
     "oauth_providers": [provider],
@@ -418,7 +444,7 @@ manifest = {
     "manifest_version": 2,
     "extension_id": "flowsteward.quickbooks",
     "kind": "tool_provider",
-    "version": "1.0.6",
+    "version": VERSION,
     "display_name": "QuickBooks Online",
     "description": "Connect a QuickBooks Online company to Flow Steward for accounting record automation, reporting and document handling. Search and read supported entities such as customers, vendors, accounts, items, invoices, bills, payments and purchase orders, then use the corresponding supported create and update operations to move approved business data into QuickBooks. The release provides 145 workflow operations based on a pinned Intuit tool inventory, implemented through native QuickBooks REST requests.\n\nFinancial reporting includes 12 reports covering areas such as profit and loss, balance sheet, cash flow and aged receivables or payables. Reports accept provider options for dates, accounting method and relevant entity filters, and preserve QuickBooks' own report structure and totals. Download invoice PDFs into Flow Steward storage and upload workflow files as QuickBooks attachments, or create attachment metadata without a file.\n\nUse these building blocks to transfer approved invoices, collect balances for follow-up workflows or assemble periodic accounting reports. Searches expose bounded pages and continuation positions. Updates require the current SyncToken to detect conflicting changes, and connection settings can separately disable creates, updates or deletions. Each operation explicitly selects one authorized company and its sandbox or production environment; available entities and behavior depend on the company's plan, region and permissions.",
     "lifecycle": {"data_schema_version": 1, "data_migrations": []},
@@ -430,7 +456,7 @@ manifest = {
         "category": "finance",
         "tags": ["quickbooks", "accounting", "intuit"],
         "summary": "Connect QuickBooks Online customers, invoices, bills, payments and accounting records, with financial reports, invoice PDFs and attachments.",
-        "setup_summary": "Register an Intuit QuickBooks Online Accounting app, add the Flow Steward callback URL and configure its matching client ID and secret. Create a company connection with the explicit realm ID and sandbox or production environment, authorize that same company and verify the connection.",
+        "setup_summary": "Register an Intuit QuickBooks Online Accounting app, add the Flow Steward callback URL and configure its matching client ID and secret. Connect the company on the Connection page, then save its Company ID and sandbox or production environment on the Company page; QuickBooks confirms access before anything is saved.",
     },
     "features": ["tool", "action"],
     "required_scopes": ["extension:invoke", "artifact:read", "artifact:write"],
@@ -456,7 +482,7 @@ manifest = {
     "ui_manifest": "ui/ui_manifest.yaml",
     "action_manifest": "ui/actions/actions.yaml",
     "python_requirements": [],
-    "runtime": {"contract_version": "extension_host_v2", "extension_contract_v2": v2},
+    "runtime": {"contract_version": HOST_CONTRACT_VERSION, "extension_contract_v2": v2},
     "callbacks": [
         {
             "callback_id": "oauth_authorization",
@@ -465,6 +491,7 @@ manifest = {
             "connection_scoped": False,
         }
     ],
+    "runtime_grants": {"mutations": {CONFIG_MUTATION: {"connection_type_ids": [CONNECTION_TYPE]}}},
     "external_effects": effects,
     "artifact_policies": [
         {
@@ -502,7 +529,7 @@ dump(
     {
         "schema_version": "extension_descriptor_v1",
         "extension_id": "flowsteward.quickbooks",
-        "release_version": "1.0.6",
+        "release_version": VERSION,
         "extension_type": "service_extension",
         "artifacts": {
             "skills": [
@@ -527,25 +554,119 @@ dump(
             "requires_connected_control_plane": False,
             "import_sources": ["file"],
         },
-        "runtime": manifest["runtime"],
+        # Only the host contract version: OAuth providers, their callback, connection types
+        # and operations come from extension.yaml. On install the host validates this file by
+        # itself, so a copy of the contract without the callback it names is refused
+        # ("OAuth callback 'oauth_authorization' is not declared").
+        "runtime": {"contract_version": HOST_CONTRACT_VERSION},
         "lifecycle": manifest["lifecycle"],
     },
 )
-dump("ui/ui_manifest.yaml", {"version": "1", "pages": [{"ref": "pages/setup-guide.yaml"}, {"ref": "pages/support.yaml"}]})
-dump(
-    "ui/pages/setup-guide.yaml",
+pages: list[dict[str, Any]] = [
     {
         "page_id": "setup-guide",
-        "title": "QuickBooks Online setup",
-        "description": "Register an Intuit app, enter its credentials and connect a company. See the bundled README for sandbox, production and Company ID instructions.",
+        "title": "Setup",
+        "description": "Register an Intuit app and save its credentials in this project.",
         "project_scoped": True,
         "components": [
             {
                 "component_id": "quickbooks_setup",
                 "type": "markdown",
                 "title": "Connect your QuickBooks company",
-                "body": "Register a QuickBooks Online Accounting app at https://developer.intuit.com/. Add the exact callback URL shown in the project OAuth setup to the Intuit app. Production requires public HTTPS. Save the matching Client ID and Client Secret in this project. Use development keys for sandbox and production keys for real books.\n\nCreate one company connection, enter its Company ID (realm_id), select its environment, and authorize that same company. The CompanyInfo check confirms access. Add separate connections for additional companies. Select the explicit company connection in each workflow.\n\nUpdates require Id and SyncToken; stale versions return conflict. Customer, Vendor, Employee and Item deletion makes them inactive. Other deletions and voids are explicit. Write categories can be disabled on the connection. Test Run suppresses writes.\n\nTokens are managed by Flow Steward. Never paste refresh tokens or client secrets into workflow inputs. This extension uses the public QuickBooks Accounting API; the Claude cloud connector is not required.",
+                "body": "1. Register a QuickBooks Online Accounting app at https://developer.intuit.com/.\n2. Add the OAuth Redirect URI shown on this page to the app's redirect URIs, exactly as shown. Production requires public HTTPS.\n3. Save the app's Client ID and Client Secret on this page. Development keys work with sandbox companies, production keys with real books; save a separate configuration for each.\n4. Open **Connection**, press **Connect** and approve access to your company in Intuit.\n5. Open **Company** and save the Company ID of that same company.",
+            },
+            {
+                "component_id": "quickbooks_records",
+                "type": "markdown",
+                "title": "Working with records",
+                "body": "Select the company connection in each workflow step. There is no default company; add one connection per company.\n\nUpdates require Id and SyncToken; stale versions return conflict. Customer, Vendor, Employee and Item deletion makes them inactive. Other deletions and voids are explicit. Test Run suppresses writes.\n\nTokens are managed by Flow Steward. Never paste refresh tokens or client secrets into workflow inputs. This extension uses the public QuickBooks Accounting API; the Claude cloud connector is not required.",
+            },
+        ],
+    },
+    {
+        "page_id": "connection",
+        "title": "Connection",
+        "description": "Connect a QuickBooks Online company. Flow Steward keeps the authorization, renews it and never shows it again.",
+        "project_scoped": True,
+        "components": [
+            {
+                "component_id": "quickbooks_company_connections",
+                "type": "connection_form",
+                "title": "QuickBooks Online company",
+                "description": "Create one connection per company. Choose that company on Intuit's page.",
+                "data": {
+                    "oauth_provider_id": PROVIDER_ID,
+                    "connection_type": CONNECTION_TYPE,
+                    "oauth_intent": CONNECT_INTENT,
+                    "test_action": "verify_company",
+                },
+            },
+            {
+                "component_id": "quickbooks_connection_next",
+                "type": "markdown",
+                "title": "After you connect",
+                "body": "Open **Company** and save the Company ID of the company you approved. Until then the connection cannot read or change any records, and **Test** reports that the company is missing.",
+            },
+            {
+                "component_id": "quickbooks_connection_help",
+                "type": "markdown",
+                "title": "If it fails",
+                "body": "- **redirect_uri** error on Intuit's page: add the OAuth Redirect URI shown on the **Setup** page to your Intuit app, exactly as shown.\n- **invalid_client**: the Client ID or Client Secret on the **Setup** page is wrong, or belongs to the other environment; copy both again from developer.intuit.com.\n- Authorization withdrawn or expired: press **Reconnect** and approve the same company.",
+            },
+        ],
+    },
+    {
+        "page_id": "company",
+        "title": "Company",
+        "description": "Choose which company a connection works with.",
+        "project_scoped": True,
+        "connection": {"connection_type_ids": [CONNECTION_TYPE]},
+        "components": [
+            {
+                "component_id": "quickbooks_company_choice",
+                "type": "form",
+                "title": "Company of this connection",
+                "description": "QuickBooks confirms that the connection can read this company before it is saved. A saved company cannot be changed; create another connection for another company.",
+                "data": {"save_action": SELECT_COMPANY},
+                "ui_schema": {
+                    "fields": [
+                        {
+                            "field_id": "realm_id",
+                            "path": "realm_id",
+                            "label": "Company ID",
+                            "widget": "text",
+                            "placeholder": "1234567890123456",
+                            "description": "Digits only; spaces are ignored. Find it in QuickBooks account and billing settings, or in Intuit's sandbox dashboard. Intuit also calls it realm ID.",
+                            "required": True,
+                        },
+                        {
+                            "field_id": "environment",
+                            "path": "environment",
+                            "label": "Environment",
+                            "widget": "select",
+                            "options": [
+                                {"value": "production", "label": "Production (real books)"},
+                                {"value": "sandbox", "label": "Sandbox (test company)"},
+                            ],
+                            "description": "Must match the keys of the Intuit app used to connect.",
+                            "required": True,
+                        },
+                    ],
+                    "actions": {"save_label": "Save company"},
+                },
             }
+        ],
+    },
+]
+for page in pages:
+    dump(f"ui/pages/{page['page_id']}.yaml", page)
+dump(
+    "ui/ui_manifest.yaml",
+    {
+        "version": "1",
+        "pages": [
+            {"ref": f"pages/{page_id}.yaml"}
+            for page_id in [*(page["page_id"] for page in pages), "support"]
         ],
     },
 )

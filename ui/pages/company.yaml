@@ -1,0 +1,56 @@
+{
+  "page_id": "company",
+  "title": "Company",
+  "description": "Choose which company a connection works with.",
+  "project_scoped": true,
+  "connection": {
+    "connection_type_ids": [
+      "quickbooks_company"
+    ]
+  },
+  "components": [
+    {
+      "component_id": "quickbooks_company_choice",
+      "type": "form",
+      "title": "Company of this connection",
+      "description": "QuickBooks confirms that the connection can read this company before it is saved. A saved company cannot be changed; create another connection for another company.",
+      "data": {
+        "save_action": "select_company"
+      },
+      "ui_schema": {
+        "fields": [
+          {
+            "field_id": "realm_id",
+            "path": "realm_id",
+            "label": "Company ID",
+            "widget": "text",
+            "placeholder": "1234567890123456",
+            "description": "Digits only; spaces are ignored. Find it in QuickBooks account and billing settings, or in Intuit's sandbox dashboard. Intuit also calls it realm ID.",
+            "required": true
+          },
+          {
+            "field_id": "environment",
+            "path": "environment",
+            "label": "Environment",
+            "widget": "select",
+            "options": [
+              {
+                "value": "production",
+                "label": "Production (real books)"
+              },
+              {
+                "value": "sandbox",
+                "label": "Sandbox (test company)"
+              }
+            ],
+            "description": "Must match the keys of the Intuit app used to connect.",
+            "required": true
+          }
+        ],
+        "actions": {
+          "save_label": "Save company"
+        }
+      }
+    }
+  ]
+}

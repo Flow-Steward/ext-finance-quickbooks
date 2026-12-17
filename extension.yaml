@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "extension_id": "flowsteward.quickbooks",
   "kind": "tool_provider",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "display_name": "QuickBooks Online",
   "description": "Connect a QuickBooks Online company to Flow Steward for accounting record automation, reporting and document handling. Search and read supported entities such as customers, vendors, accounts, items, invoices, bills, payments and purchase orders, then use the corresponding supported create and update operations to move approved business data into QuickBooks. The release provides 145 workflow operations based on a pinned Intuit tool inventory, implemented through native QuickBooks REST requests.\n\nFinancial reporting includes 12 reports covering areas such as profit and loss, balance sheet, cash flow and aged receivables or payables. Reports accept provider options for dates, accounting method and relevant entity filters, and preserve QuickBooks' own report structure and totals. Download invoice PDFs into Flow Steward storage and upload workflow files as QuickBooks attachments, or create attachment metadata without a file.\n\nUse these building blocks to transfer approved invoices, collect balances for follow-up workflows or assemble periodic accounting reports. Searches expose bounded pages and continuation positions. Updates require the current SyncToken to detect conflicting changes, and connection settings can separately disable creates, updates or deletions. Each operation explicitly selects one authorized company and its sandbox or production environment; available entities and behavior depend on the company's plan, region and permissions.",
   "lifecycle": {
@@ -21,7 +21,7 @@
       "intuit"
     ],
     "summary": "Connect QuickBooks Online customers, invoices, bills, payments and accounting records, with financial reports, invoice PDFs and attachments.",
-    "setup_summary": "Register an Intuit QuickBooks Online Accounting app, add the Flow Steward callback URL and configure its matching client ID and secret. Create a company connection with the explicit realm ID and sandbox or production environment, authorize that same company and verify the connection."
+    "setup_summary": "Register an Intuit QuickBooks Online Accounting app, add the Flow Steward callback URL and configure its matching client ID and secret. Connect the company on the Connection page, then save its Company ID and sandbox or production environment on the Company page; QuickBooks confirms access before anything is saved."
   },
   "features": [
     "tool",
@@ -129,8 +129,7 @@
               "intent_id": "company_connect",
               "static_parameters": {}
             }
-          ],
-          "post_connect_action_id": "verify_company"
+          ]
         }
       ],
       "connection_types": "contracts/connection_types.yaml",
@@ -148,6 +147,15 @@
       "connection_scoped": false
     }
   ],
+  "runtime_grants": {
+    "mutations": {
+      "project_connection_config_compare_and_set": {
+        "connection_type_ids": [
+          "quickbooks_company"
+        ]
+      }
+    }
+  },
   "external_effects": [
     {
       "operation_id": "create_account",

@@ -9,6 +9,8 @@ from typing import Any
 
 INPUT_LIMIT = 2 * 1024 * 1024
 JSON_LIMIT = 2 * 1024 * 1024
+# Flow Steward keeps the connection's OAuth status in its settings under this key.
+HOST_OAUTH_KEY = "oauth"
 RESULT_LIMIT = 4 * 1024 * 1024
 FILE_LIMIT = 100 * 1024 * 1024
 PDF_LIMIT = 20 * 1024 * 1024
@@ -86,6 +88,7 @@ def connection_values(connection: dict[str, Any]) -> tuple[dict[str, Any], str]:
         require(
             set(raw)
             <= {
+                HOST_OAUTH_KEY,
                 "realm_id",
                 "environment",
                 "minor_version",
@@ -97,7 +100,7 @@ def connection_values(connection: dict[str, Any]) -> tuple[dict[str, Any], str]:
             "Unknown connection configuration.",
         )
         require(set(secrets) == {"access_token"}, "Only a host-injected access token is accepted.")
-        config = dict(raw)
+        config = {key: value for key, value in raw.items() if key != HOST_OAUTH_KEY}
         realm = text(config.get("realm_id"), 32)
         require(re.fullmatch(r"[0-9]{1,32}", realm), "Invalid Company ID.")
         config["environment"] = config.get("environment", "sandbox")
