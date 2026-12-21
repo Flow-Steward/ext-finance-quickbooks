@@ -1,3 +1,13 @@
+# QuickBooks Online 1.0.7
+
+- The extension installs again. 1.0.6 was refused with "Descriptor validation failed": its descriptor repeated the OAuth provider without the callback the provider uses. The descriptor now takes the OAuth contract from the extension manifest.
+- New **Connection** page: connect a QuickBooks company with the **Connect** button and check it with **Test**.
+- New **Company** page: save the Company ID and the sandbox or production environment of a connected company. QuickBooks confirms access before anything is saved, and a saved company cannot be changed.
+- Operations accept connections created by Flow Steward. Earlier versions refused them as an unknown connection configuration.
+- Regression tests cover the descriptor, the connection pages and the company selection.
+
+Workflow operations and their inputs are unchanged.
+
 # QuickBooks Online 1.0.6
 
 - Update development PyYAML to 6.0.5.

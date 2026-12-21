@@ -51,5 +51,7 @@ def test_oauth_uses_host_managed_secret_basic_and_fixed_endpoints():
         "url": "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer",
         "client_auth_method": "client_secret_basic",
     }
-    assert provider["post_connect_action_id"] == "verify_company"
+    # The host runs a post-connect action before a company can be saved on the connection,
+    # so checking the company there could only fail.
+    assert "post_connect_action_id" not in provider
     assert read("extension.yaml")["python_requirements"] == []

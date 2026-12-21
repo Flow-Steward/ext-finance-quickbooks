@@ -3,7 +3,7 @@
     {
       "connection_type_id": "quickbooks_company",
       "display_name": "QuickBooks Online company",
-      "description": "One explicitly selected company. Enter its Company ID (realm ID) before connecting.",
+      "description": "One explicitly selected company. Connect it, then save its Company ID (realm ID) on the Company page.",
       "auth": {
         "type": "oauth2",
         "provider_id": "intuit_oauth",

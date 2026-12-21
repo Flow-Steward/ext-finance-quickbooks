@@ -9,7 +9,7 @@ Financial reporting includes 12 reports covering areas such as profit and loss, 
 
 Use these building blocks to transfer approved invoices, collect balances for follow-up workflows or assemble periodic accounting reports. Searches expose bounded pages and continuation positions. Updates require the current SyncToken to detect conflicting changes, and connection settings can separately disable creates, updates or deletions. Each operation explicitly selects one authorized company and its sandbox or production environment; available entities and behavior depend on the company's plan, region and permissions.
 
-Register an Intuit QuickBooks Online Accounting app, add the Flow Steward callback URL and configure its matching client ID and secret. Create a company connection with the explicit realm ID and sandbox or production environment, authorize that same company and verify the connection.
+Register an Intuit QuickBooks Online Accounting app, add the Flow Steward callback URL and configure its matching client ID and secret. Connect the company on the **Connection** page, then save its Company ID and environment on the **Company** page.
 
 The upstream reference is Intuit's MIT-licensed MCP server at
 https://github.com/intuit/quickbooks-online-mcp-server/tree/31a1dd5c3e170e368dbff651abbaf61aabde6ed9.
@@ -22,18 +22,17 @@ detail report makes 12. See `COVERAGE.md` for the exact correspondence.
 ## Connect a company
 
 1. Register a QuickBooks Online Accounting app at https://developer.intuit.com/.
-2. Copy the exact Flow Steward callback URL from the extension's project Setup
-   form into the Intuit app's redirect URIs. Production needs public HTTPS.
-3. Save the matching Client ID and Client Secret in the extension's project
-   OAuth configuration. Development keys work with sandbox companies;
+2. Copy the exact OAuth Redirect URI from the extension's **Setup** page into the
+   Intuit app's redirect URIs. Production needs public HTTPS.
+3. Save the matching Client ID and Client Secret on the **Setup** page. Development keys work with sandbox companies;
    production keys work with production companies. Keep separate configurations
    for these environments.
-4. Create a **QuickBooks Online company** connection. Enter `realm_id` (the
-   QuickBooks Company ID), select `sandbox` or `production`, and authorize the
-   same company in Intuit. Company ID is available in QuickBooks account/billing
-   settings and in Intuit's sandbox dashboard; treat it as a string.
-5. The extension verifies CompanyInfo using the granted token and the configured
-   company ID. A mismatched or inaccessible company cannot pass verification.
+4. On the **Connection** page press **Connect** and approve the company in Intuit.
+5. On the **Company** page enter the Company ID (`realm_id`) of that same company
+   and its environment. The extension reads CompanyInfo with the granted token and
+   saves the company only if QuickBooks confirms access. Company ID is available in
+   QuickBooks account/billing settings and in Intuit's sandbox dashboard. A saved
+   company cannot be changed; operations fail until one is saved.
 6. Select this explicit connection in each workflow operation. Add a separate
    connection for each additional company; there is no default company.
 
@@ -156,14 +155,14 @@ the verified Flow Steward extension SDK wheel before the development requirement
 After the release changes are merged, create a new tag matching `extension.yaml`:
 
 ```sh
-git tag v1.0.6
-git push origin v1.0.6
+git tag v1.0.7
+git push origin v1.0.7
 ```
 
 To run the same release pipeline manually for that immutable tag:
 
 ```sh
-gh workflow run release.yml --ref main -f tag=v1.0.6
+gh workflow run release.yml --ref main -f tag=v1.0.7
 ```
 
 The release caller builds, tests and packages the tagged source through the shared

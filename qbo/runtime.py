@@ -10,10 +10,15 @@ from flowsteward_extension_sdk import runtime_context_from_payload
 
 from qbo.catalog import OPERATIONS, WRITE_KINDS
 from qbo.commands import prepare
+from qbo.company import SELECT_ACTION, requested_company, save_company, with_company
 from qbo.documents import save_pdf, upload_attachment
 from qbo.results import normalize
 from qbo.transport import Transport
 from qbo.validation import RESULT_LIMIT, Failure, bounded_json, connection_values, require, text
+
+
+# Connection page actions that read the company; they are not workflow operations.
+COMPANY_ACTIONS = frozenset({"verify_company", SELECT_ACTION})
 
 
 def handle(payload: dict[str, Any]) -> dict[str, Any]:
@@ -34,7 +39,7 @@ def handle(payload: dict[str, Any]) -> dict[str, Any]:
             raise Failure("invalid_payload", "Invalid action.")
         name = text(action.get("action_id"), 128)
         require(
-            isinstance(name, str) and (name in OPERATIONS or name == "verify_company"),
+            isinstance(name, str) and (name in OPERATIONS or name in COMPANY_ACTIONS),
             "Unknown QuickBooks operation.",
         )
         args = action.get("input", {})
@@ -57,9 +62,12 @@ def handle(payload: dict[str, Any]) -> dict[str, Any]:
                 "Select the matching explicit company connection.",
                 "invalid_connection",
             )
-        config, token = connection_values(connection)
-        operation = "get_company_info" if name == "verify_company" else name
-        plan = prepare(operation, args, config["realm_id"])
+        company = requested_company(args) if name == SELECT_ACTION else {}
+        config, token = connection_values(with_company(connection, company))
+        if name in COMPANY_ACTIONS:
+            plan = prepare("get_company_info", {}, config["realm_id"])
+        else:
+            plan = prepare(name, args, config["realm_id"])
         request_id = ""
         if plan.kind in WRITE_KINDS:
             require(
@@ -111,13 +119,19 @@ def handle(payload: dict[str, Any]) -> dict[str, Any]:
                 },
                 "health": "ok",
             }
+        elif name == SELECT_ACTION:
+            data = normalize(plan, value, {})["data"]
+            result = {"company_name": text(data.get("CompanyName"), 200), **company}
         elif plan.kind == "pdf":
             result = save_pdf(payload, value)
         else:
             result = normalize(plan, value, args)
         result = _redact(result, token)
         bounded_json(result, RESULT_LIMIT)
-        return {"ok": True, "result": result, "errors": []}
+        response: dict[str, Any] = {"ok": True, "result": result, "errors": []}
+        if name == SELECT_ACTION and not raw_context.get("test_mode", False):
+            response["host_mutations"] = [save_company(args["connection_ref"], company)]
+        return response
     except (ValueError, TypeError, KeyError, AttributeError, UnicodeError, RecursionError) as exc:
         unknown = transport is not None and transport.dispatched
         if isinstance(exc, Failure):
